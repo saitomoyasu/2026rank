@@ -599,26 +599,6 @@ input[type=number]:disabled{
   font-weight:900;
   color:var(--cyan-dk);
   flex-shrink:0;
-  text-align:right;
-  line-height:1.25;
-}
-.rankSubMeta{
-  display:flex;
-  gap:6px;
-  align-items:center;
-  margin-top:3px;
-  font-size:10.5px;
-  color:var(--sub);
-  font-weight:700;
-}
-.shared-pill{
-  display:inline-block;
-  background:var(--coral);
-  color:#FFFFFF;
-  font-size:9.5px;
-  font-weight:700;
-  padding:1px 6px;
-  border-radius:999px;
 }
 .rankItem.gold{
   background:#FFF9E5;
@@ -705,7 +685,7 @@ footer strong{color:#FFFFFF;}
     <span class="cf c7"></span><span class="cf c8"></span>
   </div>
   <div class="hero-inner">
-    <div class="hero-eyebrow">日本語・英語・ハングル対応！ <strong>よく使った言葉</strong> をまるっと集計！</div>
+    <div class="hero-eyebrow">LINEトーク履歴(.txt)から <strong>よく使った言葉</strong> をまるっと集計！</div>
     <div class="hero-title-wrap">
       <h1 class="hero-title">ふたりの流行語ランキング</h1>
     </div>
@@ -896,203 +876,67 @@ dropzone.addEventListener('drop', e=>{
 function parseLineExport(text){
   const lines = text.split(/\r?\n/);
   let curDate = null;
-  let curDateKey = '';
   const messages = [];
   const dateRe = /^(\d{4})\/(\d{1,2})\/(\d{1,2})/;
   const msgRe = /^(?:\d{1,2}:\d{2}|午前\d{1,2}:\d{2}|午後\d{1,2}:\d{2})\t([^\t]+)\t(.+)$/;
   for(const line of lines){
     const dm = line.match(dateRe);
-    if(dm){
-      curDate = {y:parseInt(dm[1],10)};
-      curDateKey = dm[1] + '/' + dm[2] + '/' + dm[3];
-      continue;
-    }
+    if(dm){ curDate = {y:parseInt(dm[1],10)}; continue; }
     const mm = line.match(msgRe);
     if(mm && curDate){
-      messages.push({ year: curDate.y, dateKey: curDateKey, sender: mm[1], text: mm[2] });
+      messages.push({ year: curDate.y, sender: mm[1], text: mm[2] });
     }
   }
   return messages;
 }
 
 function cleanMessage(text){
-  if(/取り消しました|が参加しました|を招待しました|が退出しました|トークルームを作成しました|不在着信|通話時間|通話をキャンセル/.test(text)) return '';
-  text = text.replace(/\[(スタンプ|写真|動画|ファイル|位置情報|ボイスメッセージ|アルバム)\]/g,' ');
-  text = text.replace(/\((スタンプ|写真|動画)\)/g,' ');
-  text = text.replace(/https?:\/\/\S+/g,' ');
-  text = text.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,' ');
-  text = text.replace(/@\S+/g,' ');
+  if(/取り消しました|が参加しました|を招待しました|が退出しました|トークルームを作成しました/.test(text)) return '';
+  text = text.replace(/\[(スタンプ|写真|動画|ファイル|位置情報)\]/g,'');
+  text = text.replace(/\((スタンプ|写真|動画)\)/g,'');
+  text = text.replace(/https?:\/\/\S+/g,'');
+  text = text.replace(/[^\u3040-\u30FF\u4E00-\u9FFF]/g, '');
   return text;
 }
 
-const GENERIC_EXCLUDE = new Set([
-  '今日','明日','昨日','今週','来週','先週','今月','来月','今年','来年','去年',
-  '自分','一緒','本当','時間','今度','最近','写真','電話','大丈夫','連絡','確認',
-  '予定','場所','感じ','意味','理由','場合','普通','毎日','全部','最初','最後',
-  '一応','了解','承知','問題','必要','方法','結果','状態','気持','気持','名前'
-]);
+const GENERIC_EXCLUDE = new Set(['今日','明日','昨日','今週','来週','先週','今月','来月','自分','一緒','本当','時間','今度','最近','写真','電話','大丈夫']);
+const SLANG_WHITELIST = ['それな','やばい','やば','えぐい','うける','わかる','なるほど','おつかれ','おつです','ありがとう','おはよう','おやすみ','がんばれ','がんばろう','たのしい','うれしい','さみしい','つらい','びっくり','ごめん','まじで','ほんとに','すごい','かわいい','きれい','おいしい','たべたい','いきたい','だいすき','すき','ぴえん','てぇぇてぇぇ'];
 
-const JA_STOP = new Set([
-  'これ','それ','あれ','どれ','ここ','そこ','あそこ','どこ','こと','もの','ため',
-  'よう','そう','どう','いる','ある','なる','する','れる','られる','せる','させる',
-  'ない','たい','たく','たかった','です','ます','ました','でした','ません','でしたら',
-  'けど','けれど','けれども','でも','から','まで','だけ','ほど','しか','なら','って',
-  'てか','とか','かも','かな','のに','ので','じゃ','じゃあ','まあ','もう','また',
-  'まだ','なん','なに','ほん','ほんと','いえ','はい','いいえ','うん','うーん','あっ',
-  'ねえ','ねー','えー','おお','わあ','やあ','さん','ちゃん','くん','さま','様',
-  'とき','とこ','ところ','かた','ほう','うち','やつ','みんな','だれ','誰か','何か',
-  'いい','よく','よい','わる','わるい','くる','いく','ゆく','みる','みてる','して',
-  'した','してる','してて','してた','してない','します','しました','しよう','しよ'
-]);
-
-const EN_STOP = new Set([
-  'the','and','for','you','are','not','but','all','can','had','her','was','one',
-  'our','out','day','get','has','him','his','how','now','old','see','two','way',
-  'who','did','its','let','put','say','too','use','yes','this','that','with','from',
-  'have','just','will','your','they','what','when','were','been','them','than','then',
-  'into','only','also','back','over','after','here','there','about','would','could',
-  'should','http','https','www','com','net','org','jp','kr','line','ok','okay','no',
-  'is','to','of','in','it','on','at','my','me','we','he','she','be','do','so','or',
-  'an','as','by','am','pm','id','pdf','jpg','jpeg','png','gif','mp4','txt','zip',
-  'good','very','more','some','time','like','know','want','make','go','up','if'
-]);
-
-const KO_STOP = new Set([
-  '오늘','내일','어제','지금','여기','거기','저기','이거','그거','저거','우리','내가',
-  '너는','나는','그냥','근데','그래서','그러니까','있어','없어','같아','너무','정말',
-  '진짜','조금','많이','같이','다시','아직','이미','항상','어떻게','무슨','왜냐하면'
-]);
-
-const SLANG_FALLBACK = [
-  'それな','やばい','やば','えぐい','うける','わかる','なるほど','おつかれ','おつです',
-  'ありがとう','おはよう','おやすみ','がんばれ','がんばろう','たのしい','うれしい',
-  'さみしい','つらい','びっくり','ごめん','まじで','ほんとに','すごい','かわいい',
-  'きれい','おいしい','たべたい','いきたい','だいすき','すき','ぴえん','めっちゃ',
-  'エモい','神対応','最高'
-];
-
-const jaSegmenter = (typeof Intl !== 'undefined' && Intl.Segmenter)
-  ? new Intl.Segmenter('ja', { granularity: 'word' })
-  : null;
-
-function normalizeJa(w){
-  // 伸ばし棒・揺らぎの簡易正規化
-  w = w.replace(/〜|～/g, 'ー').replace(/ー{2,}/g, 'ー');
-  if(/^やば[いーっ]*$/.test(w)) return 'やばい';
-  if(/^まじ[でっ]*$/.test(w)) return 'まじで';
-  if(/^ありがとう+$/.test(w)) return 'ありがとう';
-  if(/^おつかれ(さま)?$/.test(w)) return 'おつかれ';
-  return w;
-}
-
-function extractTokens(cleaned){
-  const tokens = [];
-
-  // 1. 英語（2文字以上、大文字小文字統一）
-  const enMatches = cleaned.match(/[A-Za-z][A-Za-z0-9'’-]{1,24}/g) || [];
-  for(const raw of enMatches){
-    const w = raw.toLowerCase().replace(/^['’-]+|['’-]+$/g, '');
-    if(w.length < 2 || /^\d+$/.test(w) || EN_STOP.has(w)) continue;
-    tokens.push({ key: 'en:' + w, display: w });
-  }
-
-  // 2. ハングル（音節2文字以上＋ㅋㅎㅠㅜ連続の正規化）
-  const koWords = cleaned.match(/[\uAC00-\uD7AF]{2,}/g) || [];
-  for(const w of koWords){
-    if(KO_STOP.has(w)) continue;
-    tokens.push({ key: 'ko:' + w, display: w });
-  }
-  const koJamo = cleaned.match(/[ㅋㅎㅠㅜ]{2,}/g) || [];
-  for(const raw of koJamo){
-    const ch = raw[0];
-    const norm = ch.repeat(3); // 例: ㅋㅋㅋㅋㅋ -> ㅋㅋㅋ
-    tokens.push({ key: 'ko:' + norm, display: norm });
-  }
-
-  // 3. 日本語（Intl.Segmenter優先、非対応環境はフォールバック）
-  if(jaSegmenter){
-    for(const part of jaSegmenter.segment(cleaned)){
-      if(!part.isWordLike) continue;
-      let w = part.segment.trim();
-      if(!/[\u3040-\u30FF\u4E00-\u9FFF]/.test(w)) continue;
-      if(/[A-Za-z\uAC00-\uD7AF]/.test(w)) continue;
-      w = normalizeJa(w);
-      if(w.length < 2 || /^ー+$/.test(w)) continue;
-      if(GENERIC_EXCLUDE.has(w) || JA_STOP.has(w)) continue;
-      // ひらがな2文字の一般的な機能語は弾きつつ、漢字・カタカナ・3文字以上は通しやすくする
-      tokens.push({ key: 'ja:' + w, display: w });
-    }
-  } else {
-    const kanji = cleaned.match(/[\u4E00-\u9FFF]{2,}/g) || [];
-    kanji.forEach(w=>{ if(!GENERIC_EXCLUDE.has(w)) tokens.push({ key:'ja:'+w, display:w }); });
-    const kata = cleaned.match(/[\u30A0-\u30FF]{2,}/g) || [];
-    kata.forEach(w=>{ if(!/^ー+$/.test(w)) tokens.push({ key:'ja:'+w, display:w }); });
-    SLANG_FALLBACK.forEach(w=>{
-      const hits = cleaned.match(new RegExp(w,'g'));
-      if(hits) hits.forEach(()=>tokens.push({ key:'ja:'+w, display:w }));
-    });
-  }
-
-  return tokens;
+function extractRuns(text, regex){
+  const matches = text.match(regex) || [];
+  return matches.filter(w => w.length>=2 && !/^ー+$/.test(w));
 }
 
 function buildRanking(messages, ngWords){
-  const stats = new Map();
+  const counts = new Map();
 
-  for(const m of messages){
-    const cleaned = cleanMessage(m.text);
-    if(!cleaned.trim()) continue;
+  messages.forEach(m=>{
+    const raw = cleanMessage(m.text);
+    if(!raw || raw.length < 2) return;
 
-    const tokens = extractTokens(cleaned);
-    // 1通のメッセージ内で同じ単語を連呼した過剰カウントを抑えるため、メッセージ単位で重複排除
-    const seenInMsg = new Set();
-
-    for(const tok of tokens){
-      if(ngWords.some(ng => tok.display.toLowerCase().includes(ng.toLowerCase()))) continue;
-
-      let st = stats.get(tok.key);
-      if(!st){
-        st = { word: tok.display, total: 0, msgCount: 0, days: new Set(), senders: new Set(), lang: tok.key.slice(0,2) };
-        stats.set(tok.key, st);
-      }
-      st.total++;
-      if(!seenInMsg.has(tok.key)){
-        seenInMsg.add(tok.key);
-        st.msgCount++;
-        st.days.add(m.dateKey);
-        st.senders.add(m.sender);
-      }
-    }
-  }
-
-  // スコア計算：出現メッセージ数＋登場日数ボーナス＋2人共通ボーナス
-  const scored = [];
-  for(const st of stats.values()){
-    if(st.msgCount < 2) continue;
-    const shared = st.senders.size >= 2;
-    const score = st.msgCount * 1.0 + st.days.size * 0.65 + (shared ? 1.8 * Math.log2(st.msgCount + 1) : 0);
-    scored.push({
-      word: st.word,
-      count: st.total,
-      msgCount: st.msgCount,
-      dayCount: st.days.size,
-      shared: shared,
-      lang: st.lang,
-      score: score
+    extractRuns(raw, /[\u4E00-\u9FFF]{2,}/g).forEach(w=>{
+      if(GENERIC_EXCLUDE.has(w)) return;
+      counts.set(w, (counts.get(w)||0)+1);
     });
-  }
+    extractRuns(raw, /[\u30A0-\u30FF]{2,}/g).forEach(w=>{
+      counts.set(w, (counts.get(w)||0)+1);
+    });
+    SLANG_WHITELIST.forEach(w=>{
+      const re = new RegExp(w,'g');
+      const hits = raw.match(re);
+      if(hits){ counts.set(w, (counts.get(w)||0)+hits.length); }
+    });
+  });
 
-  scored.sort((a,b) => b.score - a.score || b.msgCount - a.msgCount);
+  ngWords.forEach(w=> counts.delete(w));
 
+  const sorted = [...counts.entries()].filter(([w,c])=>c>=2).sort((a,b)=>b[1]-a[1]);
   const results = [];
-  for(const item of scored){
-    if(results.length >= 10) break;
-    // 同一言語内での包含重複のみ除去
-    const dup = results.some(r =>
-      r.lang === item.lang && (r.word.includes(item.word) || item.word.includes(r.word))
-    );
-    if(dup) continue;
-    results.push(item);
+  for(const [w,c] of sorted){
+    if(results.length>=10) break;
+    if(ngWords.some(ng=>w.includes(ng))) continue;
+    if(results.some(([rw])=> rw.includes(w) || w.includes(rw))) continue;
+    results.push([w,c]);
   }
   return results;
 }
@@ -1130,31 +974,28 @@ goBtn.addEventListener('click', ()=>{
 
 function renderResult(ranking, totalMsgs, periodLabel){
   document.getElementById('champPeriod').textContent = periodLabel + ' 集計結果';
-  document.getElementById('champWord').textContent = ranking[0].word;
-  document.getElementById('champCount').textContent =
-    ranking[0].msgCount + '通・' + ranking[0].dayCount + '日登場' + (ranking[0].shared ? '（ふたり共通！）' : '');
+  document.getElementById('champWord').textContent = ranking[0][0];
+  document.getElementById('champCount').textContent = ranking[0][1] + '回 登場！';
   document.getElementById('metaPeriod').textContent = '対象：' + periodLabel;
   document.getElementById('metaMsgCount').textContent = '解析メッセージ：' + totalMsgs.toLocaleString() + '件';
   document.getElementById('copyToast').textContent = '';
 
-  const maxScore = ranking[0].score || 1;
+  const maxCount = ranking[0][1] || 1;
   const list = document.getElementById('rankList');
   list.innerHTML = '';
   const medalClass = ['gold','silver','bronze'];
   const medalEmoji = ['🥇','🥈','🥉'];
-  ranking.forEach((item, i)=>{
-    const pct = Math.max(10, Math.round((item.score / maxScore) * 100));
+  ranking.forEach(([word,count], i)=>{
+    const pct = Math.max(8, Math.round((count / maxCount) * 100));
     const div = document.createElement('div');
     div.className = 'rankItem' + (i<3 ? ' '+medalClass[i] : '');
-    const sharedHtml = item.shared ? '<span class="shared-pill">ふたり共通</span>' : '';
     div.innerHTML =
       '<div class="rankNum">' + (i<3 ? medalEmoji[i] : (i+1)) + '</div>' +
       '<div class="rankBody">' +
-        '<div class="rankWord">' + escapeHtml(item.word) + '</div>' +
-        '<div class="rankSubMeta">' + sharedHtml + '<span>' + item.dayCount + '日間使用</span></div>' +
+        '<div class="rankWord">' + escapeHtml(word) + '</div>' +
         '<div class="rankBarWrap"><div class="rankBar" style="width:' + pct + '%;"></div></div>' +
       '</div>' +
-      '<div class="rankCount">' + item.msgCount + '通<br><span style="font-size:10.5px;color:#7B6870;font-weight:700;">(' + item.count + '回)</span></div>';
+      '<div class="rankCount">' + count + '回</div>';
     list.appendChild(div);
   });
 
@@ -1166,8 +1007,8 @@ function renderResult(ranking, totalMsgs, periodLabel){
 document.getElementById('copyBtn').addEventListener('click', ()=>{
   if(!lastRanking.length) return;
   const lines = ['🏆 ふたりの流行語ランキング（' + lastPeriodLabel + '）'];
-  lastRanking.forEach((item, i)=>{
-    lines.push((i+1) + '位：' + item.word + '（' + item.msgCount + '通 / ' + item.dayCount + '日）');
+  lastRanking.forEach(([w,c], i)=>{
+    lines.push((i+1) + '位：' + w + '（' + c + '回）');
   });
   const text = lines.join('\n');
   const toast = document.getElementById('copyToast');
